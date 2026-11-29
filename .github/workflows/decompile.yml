@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -332,3 +334,8 @@ jobs:
         with:
           name: DiamondCoreRP
           path: out/
+      - name: Publish APK to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create apk-${{ github.run_number }} out/DiamondCoreRP.apk -R ${{ github.repository }} -t "Diamond Core RP launcher" -n "Лаунчер Diamond Core RP"
