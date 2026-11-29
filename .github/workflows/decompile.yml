@@ -9,10 +9,12 @@ jobs:
       - name: Download release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v1 -R ${{ github.repository }} -p "launcher.zip"
+        run: |
+          gh release download Launcher -R ${{ github.repository }} -p "*.zip"
+          ls -la
       - name: Unpack and decompile
         run: |
-          unzip -o launcher.zip -d unpacked
+          unzip -o *.zip -d unpacked
           cp "$(find unpacked -name '*.apk' | head -n 1)" launcher.apk
           wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           java -jar apktool.jar d launcher.apk -o decoded -f
