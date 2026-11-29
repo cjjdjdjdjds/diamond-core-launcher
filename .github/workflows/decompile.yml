@@ -27,6 +27,7 @@ jobs:
       - name: Decompile
         run: java -jar apktool.jar d launcher.apk -o decoded -f
       - name: Patch
+        if: false
         run: |
           python3 - decoded <<'PYEOF'
           import os, re, sys, glob
