@@ -18,13 +18,20 @@ jobs:
           cp "$(find unpacked -name '*.apk' | head -n 1)" launcher.apk
           wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           java -jar apktool.jar d launcher.apk -o decoded -f
-          mkdir summary
-          cp decoded/AndroidManifest.xml summary/
-          cp decoded/res/values/strings.xml summary/ || true
-          cp -r decoded/res/layout summary/layout || true
-          unzip -l launcher.apk > summary/apk_files.txt
-          find decoded -name "*.smali" | head -500 > summary/smali_files.txt
+          mkdir summary2
+          cp -r decoded/smali/com/sampmobilerp summary2/smali_sampmobilerp || true
+          cp -r decoded/smali/com/arizona summary2/smali_arizona || true
+          cp -r decoded/res/navigation summary2/navigation || true
+          cp decoded/res/values/public.xml summary2/ || true
+          cp decoded/res/values/colors.xml summary2/ || true
+          cp decoded/res/drawable/button_play.xml summary2/ || true
+          cp decoded/res/layout/fragment_hosted_servers.xml summary2/ || true
+          cp decoded/res/layout/fragment_favorite_servers.xml summary2/ || true
+          cp decoded/res/layout/activity_splash.xml summary2/ || true
+          grep -rhoE "https?://[A-Za-z0-9./_?=&%#:@+-]+" decoded/smali decoded/res | sort -u > summary2/urls.txt || true
+          grep -rlE "7777|GTASA|\.samp|sampmobilerp" decoded/smali > summary2/files_with_keys.txt || true
+          find decoded/smali -type d -ipath "*sampmobilerp*" > summary2/dirs.txt || true
       - uses: actions/upload-artifact@v4
         with:
-          name: summary
-          path: summary/
+          name: summary2
+          path: summary2/
