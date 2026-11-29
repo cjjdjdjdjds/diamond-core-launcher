@@ -13,23 +13,29 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Download release
+      - name: Download source release (tag resa)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download Launcher -R ${{ github.repository }} -p "*.zip"
-          unzip -o *.zip -d unpacked
-          cp "$(find unpacked -name '*.apk' | head -n 1)" launcher.apk
+          gh release download resa -R ${{ github.repository }}
+          mkdir unpacked
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d unpacked || true; done
+          APK=$(find . -maxdepth 4 -name "*.apk" -not -path "./out/*" | head -n 1)
+          echo "Found: $APK"
+          cp "$APK" launcher.apk
       - name: Install tools
         run: |
           python3 -c "import PIL" || sudo apt-get install -y python3-pil
           wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar || wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
       - name: Decompile
-        run: java -jar apktool.jar d launcher.apk -o decoded -f
-      - name: Patch
-        if: false
         run: |
-          python3 - decoded <<'PYEOF'
+          java -jar apktool.jar d launcher.apk -o decoded -f
+          cp -r decoded clean
+      - name: Patch
+        id: patch
+        continue-on-error: true
+        run: |
+          cat > diamond_patch.py <<'PYEOF'
           import os, re, sys, glob
           from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -319,24 +325,43 @@ jobs:
               save_like(f"res/mipmap-{dpi}/ic_launcher.png", make_icon)
           print("PATCH OK")
           PYEOF
-      - name: Build and sign
+          python3 diamond_patch.py decoded
+      - name: Build all variants
         run: |
-          java -jar apktool.jar b decoded -o unsigned.apk
+          mkdir out
           BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
           if [ ! -f diamond.jks ]; then
             keytool -genkeypair -keystore diamond.jks -storepass diamond123 -keypass diamond123 -alias diamond -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Diamond Core RP"
           fi
-          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
-          "$BT/apksigner" sign --ks diamond.jks --ks-pass pass:diamond123 --key-pass pass:diamond123 --out DiamondCoreRP.apk aligned.apk
-          "$BT/apksigner" verify DiamondCoreRP.apk
-          mkdir out
-          cp DiamondCoreRP.apk diamond.jks out/
+          sign() {
+            "$BT/zipalign" -f -p 4 "$1" aligned.apk
+            "$BT/apksigner" sign --ks diamond.jks --ks-pass pass:diamond123 --key-pass pass:diamond123 --out "$2" aligned.apk
+          }
+          cp launcher.apk out/1_original_unchanged.apk
+          java -jar apktool.jar b clean -o repack.apk
+          sign repack.apk out/2_repack_only.apk
+          if [ "${{ steps.patch.outcome }}" = "success" ]; then
+            java -jar apktool.jar b decoded -o patched.apk
+            sign patched.apk out/3_DiamondCoreRP.apk
+          else
+            echo "PATCH FAILED - variant 3 skipped"
+          fi
+          {
+            echo "Варианты: 1 = оригинал без изменений, 2 = пересборка без правок, 3 = Diamond Core RP (с правками)."
+            echo "Патч: ${{ steps.patch.outcome }}"
+            echo ""
+            "$BT/aapt2" dump badging launcher.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+          } > notes.txt
+          cat notes.txt
+          ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: DiamondCoreRP
-          path: out/
-      - name: Publish APK to release
+          path: |
+            out/
+            diamond.jks
+      - name: Publish APKs to release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create apk-${{ github.run_number }} out/DiamondCoreRP.apk -R ${{ github.repository }} -t "Diamond Core RP launcher" -n "Лаунчер Diamond Core RP"
+          gh release create build-${{ github.run_number }} out/*.apk -R ${{ github.repository }} -t "Diamond Core RP build ${{ github.run_number }}" --notes-file notes.txt
