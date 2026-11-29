@@ -17,19 +17,14 @@ jobs:
           cp "$(find unpacked -name '*.apk' | head -n 1)" launcher.apk
           wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           java -jar apktool.jar d launcher.apk -o decoded -f
-          mkdir summary3
-          cp -r decoded/smali/d6 summary3/d6 || true
-          cp -r decoded/smali/c6 summary3/c6 || true
-          cp decoded/smali/e/j.smali summary3/e_j.smali || true
-          cp decoded/smali/d4/x.smali summary3/d4_x.smali || true
-          cp decoded/smali/y5/c.smali summary3/y5_c.smali || true
-          cp decoded/smali/l1/k.smali summary3/l1_k.smali || true
-          grep -rl "sampmobilerp/game/SAMP\|arizona/game/GTASA\|samp_settings" decoded/smali > summary3/who_uses_game.txt || true
-          grep -rn "const-string" decoded/smali/com/sampmobilerp/launcher | grep -v "requireViewById" > summary3/launcher_strings.txt || true
-          cp decoded/res/layout/layout_server_add.xml summary3/ || true
-          cp decoded/res/layout/fragment_settings_page.xml summary3/ || true
-          cp decoded/res/layout/activity_splash.xml summary3/ || true
+          mkdir summary4
+          cp -r decoded/smali/e6 summary4/e6 || true
+          cp -r decoded/smali/z5 summary4/z5 || true
+          cp decoded/res/values/strings.xml summary4/ || true
+          cp decoded/res/values/styles.xml summary4/ || true
+          cp decoded/res/layout/fragment_hosted_servers.xml summary4/ || true
+          cp decoded/res/drawable/selector_pill.xml summary4/ || true
       - uses: actions/upload-artifact@v4
         with:
-          name: summary3
-          path: summary3/
+          name: summary4
+          path: summary4/
