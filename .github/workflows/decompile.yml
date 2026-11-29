@@ -17,14 +17,9 @@ jobs:
           cp "$(find unpacked -name '*.apk' | head -n 1)" launcher.apk
           wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           java -jar apktool.jar d launcher.apk -o decoded -f
-          mkdir summary4
-          cp -r decoded/smali/e6 summary4/e6 || true
-          cp -r decoded/smali/z5 summary4/z5 || true
-          cp decoded/res/values/strings.xml summary4/ || true
-          cp decoded/res/values/styles.xml summary4/ || true
-          cp decoded/res/layout/fragment_hosted_servers.xml summary4/ || true
-          cp decoded/res/drawable/selector_pill.xml summary4/ || true
+          mkdir summary5
+          cp decoded/smali/v4/k.smali summary5/v4_k.smali || true
       - uses: actions/upload-artifact@v4
         with:
-          name: summary4
-          path: summary4/
+          name: summary5
+          path: summary5/
