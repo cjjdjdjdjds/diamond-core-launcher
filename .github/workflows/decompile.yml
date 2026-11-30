@@ -1,4 +1,4 @@
-name: build-open-launcher
+name: build-diamond-launcher
 on:
   push:
   workflow_dispatch:
@@ -21,19 +21,248 @@ jobs:
           yes | "$SM" --licenses > /dev/null || true
           "$SM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          python3 -c "import PIL" || sudo apt-get install -y python3-pil
+      - name: Apply Diamond Core RP branding
+        run: |
+          cat > LauncherActivity.java <<'JEOF'
+          package com.sampmobile.fork;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import com.sampmobile.fork.data.ServerStore;
+
+          /** Diamond Core RP entry screen: logo, nickname, PLAY (fixed server), VK link. */
+          public class LauncherActivity extends Activity {
+
+              private static final String SERVER_HOST = "188.127.241.8";
+              private static final int SERVER_PORT = 1526;
+              private static final String VK_URL = "https://vk.ru/diamond.core";
+
+              private static final int ACCENT = Color.rgb(31, 182, 255);
+              private static final int CARD = Color.rgb(20, 26, 54);
+              private static final int BG = Color.rgb(8, 11, 30);
+              private static final int WHITE = Color.rgb(245, 247, 255);
+              private static final int GRAY = Color.rgb(140, 150, 185);
+              private static final int VK_BLUE = Color.rgb(81, 129, 184);
+
+              private EditText nicknameInput;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setGravity(Gravity.CENTER);
+                  root.setBackgroundColor(BG);
+                  int pad = dp(28);
+                  root.setPadding(pad, pad, pad, pad);
+
+                  ImageView logo = new ImageView(this);
+                  logo.setImageResource(R.drawable.ic_launcher);
+                  logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                  root.addView(logo, new LinearLayout.LayoutParams(dp(130), dp(130)));
+                  root.addView(gap(14));
+
+                  TextView title = label("Diamond Core RP", 30, true);
+                  title.setTextColor(ACCENT);
+                  title.setGravity(Gravity.CENTER);
+                  root.addView(title);
+                  TextView subtitle = label("Role Play", 14, false);
+                  subtitle.setTextColor(GRAY);
+                  subtitle.setGravity(Gravity.CENTER);
+                  root.addView(subtitle);
+                  root.addView(gap(30));
+
+                  nicknameInput = new EditText(this);
+                  nicknameInput.setHint("Nickname (Name_Surname)");
+                  nicknameInput.setHintTextColor(GRAY);
+                  nicknameInput.setTextColor(WHITE);
+                  nicknameInput.setSingleLine(true);
+                  nicknameInput.setText(ServerStore.getNickname(this));
+                  nicknameInput.setBackground(bg(CARD));
+                  nicknameInput.setPadding(dp(16), dp(14), dp(16), dp(14));
+                  root.addView(nicknameInput);
+                  root.addView(gap(16));
+
+                  Button play = new Button(this);
+                  play.setText("PLAY");
+                  play.setTextSize(18);
+                  play.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                  play.setTextColor(Color.rgb(8, 11, 30));
+                  play.setBackground(bg(ACCENT));
+                  play.setOnClickListener(v -> onPlay());
+                  root.addView(play);
+                  root.addView(gap(12));
+
+                  Button vk = new Button(this);
+                  vk.setText("VK");
+                  vk.setTextSize(16);
+                  vk.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                  vk.setTextColor(Color.WHITE);
+                  vk.setBackground(bg(VK_BLUE));
+                  vk.setOnClickListener(v -> openUrl(VK_URL));
+                  root.addView(vk);
+
+                  setContentView(root);
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  ServerStore.setNickname(this, nicknameInput.getText().toString().trim());
+              }
+
+              private void onPlay() {
+                  String nickname = nicknameInput.getText().toString().trim();
+                  if (nickname.isEmpty()) {
+                      Toast.makeText(this, "Enter a nickname first", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  ServerStore.setNickname(this, nickname);
+                  Intent i = new Intent(this, GameActivity.class);
+                  i.putExtra("nickname", nickname);
+                  i.putExtra("ip", SERVER_HOST);
+                  i.putExtra("port", SERVER_PORT);
+                  startActivity(i);
+              }
+
+              private void openUrl(String url) {
+                  try {
+                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                  } catch (Exception e) {
+                      Toast.makeText(this, url, Toast.LENGTH_LONG).show();
+                  }
+              }
+
+              private TextView label(String s, int size, boolean bold) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(size);
+                  t.setTextColor(WHITE);
+                  if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                  return t;
+              }
+
+              private View gap(int h) {
+                  View v = new View(this);
+                  v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(h)));
+                  return v;
+              }
+
+              private GradientDrawable bg(int color) {
+                  GradientDrawable d = new GradientDrawable();
+                  d.setColor(color);
+                  d.setCornerRadius(dp(12));
+                  return d;
+              }
+
+              private int dp(int n) {
+                  return (int) (n * getResources().getDisplayMetrics().density + 0.5f);
+              }
+          }
+          JEOF
+          cp LauncherActivity.java src/app/src/main/java/com/sampmobile/fork/LauncherActivity.java
+          cat > brand.py <<'PYEOF'
+          import os, re, glob
+          from PIL import Image, ImageDraw, ImageFilter
+          RES = "src/app/src/main/res"
+          for f in glob.glob(RES + "/**/ic_launcher*", recursive=True):
+              os.remove(f)
+          def lerp(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+          def vgrad(w, h, c1, c2):
+              im = Image.new("RGB", (w, h))
+              px = im.load()
+              for y in range(h):
+                  c = lerp(c1, c2, y / max(1, h - 1))
+                  for x in range(w): px[x, y] = c
+              return im
+
+          def gem(size):
+              S = size * 4
+              im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              d = ImageDraw.Draw(im)
+              P = lambda x, y: (x * S, y * S)
+              tl, tr = P(.28, .20), P(.72, .20)
+              l, r = P(.05, .42), P(.95, .42)
+              b = P(.5, .93)
+              m1, m2 = P(.36, .42), P(.64, .42)
+              c = P(.5, .20)
+              facets = [
+                  ([l, tl, P(.36, .42)], (96, 214, 255)),
+                  ([tl, c, m1], (170, 236, 255)),
+                  ([c, tr, m2], (120, 220, 255)),
+                  ([tr, r, m2], (60, 160, 240)),
+                  ([tl, m1, c], (150, 230, 255)),
+                  ([c, m1, m2], (90, 190, 250)),
+                  ([l, m1, b], (40, 130, 225)),
+                  ([m1, m2, b], (30, 100, 210)),
+                  ([m2, r, b], (30, 70, 190)),
+              ]
+              for pts, col in facets:
+                  d.polygon(pts, fill=col + (255,))
+              lw = max(2, S // 90)
+              line = (225, 248, 255, 255)
+              for pts, _ in facets:
+                  d.line(pts + [pts[0]], fill=line, width=lw, joint="curve")
+              d.polygon([l, tl, tr, r, b], outline=line, width=lw * 2)
+              glow = im.filter(ImageFilter.GaussianBlur(S // 40))
+              out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              out.alpha_composite(glow)
+              out.alpha_composite(im)
+              return out.resize((size, size), Image.LANCZOS)
+
+
+          S = 512 * 4
+          im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+          bgimg = vgrad(S, S, (10, 16, 46), (32, 20, 84)).convert("RGBA")
+          mask = Image.new("L", (S, S), 0)
+          ImageDraw.Draw(mask).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=255)
+          im.paste(bgimg, (0, 0), mask)
+          gm = gem(int(S * 0.74))
+          im.alpha_composite(gm, ((S - gm.width) // 2, int(S * 0.15)))
+          os.makedirs(RES + "/drawable-nodpi", exist_ok=True)
+          im.resize((512, 512), Image.LANCZOS).save(RES + "/drawable-nodpi/ic_launcher.png")
+          p = RES + "/values/strings.xml"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r'(<string name="app_name">)[^<]*(</string>)', r"\1Diamond Core RP\2", s)
+          s = re.sub(r'(<string name="launcher_title">)[^<]*(</string>)', r"\1Diamond Core RP\2", s)
+          open(p, "w", encoding="utf-8").write(s)
+          print("BRANDING OK")
+          PYEOF
+          python3 brand.py
       - name: Build APK
         working-directory: src
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
-      - name: Collect files
+      - name: Collect
         run: |
           mkdir out
-          cp "$(find src -name 'app-debug.apk' | head -n 1)" out/DiamondCoreRP-test.apk
-          (cd src && zip -r -q ../out/launcher_source.zip app/src/main/java app/src/main/res/layout app/src/main/res/values app/src/main/AndroidManifest.xml)
+          cp "$(find src -name 'app-debug.apk' | head -n 1)" out/DiamondCoreRP.apk
           ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiamondCoreRP
+          path: out/
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create launcher-${{ github.run_number }} out/* -R ${{ github.repository }} -t "Launcher build ${{ github.run_number }}" -n "Тестовая сборка открытого SAMP-лаунчера (arm64 + armv7)"
+          gh release create diamond-${{ github.run_number }} out/DiamondCoreRP.apk -R ${{ github.repository }} -t "Diamond Core RP launcher ${{ github.run_number }}" -n "Diamond Core RP: PLAY -> 188.127.241.8:1526, VK"
