@@ -15,6 +15,28 @@ jobs:
           java-version: "17"
       - name: Clone launcher
         run: git clone --depth 1 https://github.com/someone-rs/SAMP-MOBILE-Source-Code src
+      
+            - name: Add game engine from your own release (tag engine)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p engine_src engine_x eng_libs
+          if gh release download engine -R ${{ github.repository }} -D engine_src; then
+            for z in engine_src/*.zip; do [ -f "$z" ] && unzip -o -q "$z" -d engine_x || true; done
+            find engine_src engine_x -name "*.apk" | while read a; do
+              unzip -o -q "$a" "lib/arm64-v8a/libGTASA.so" "lib/armeabi-v7a/libGTASA.so" -d eng_libs || true
+            done
+            for abi in arm64-v8a armeabi-v7a; do
+              if [ -f eng_libs/lib/$abi/libGTASA.so ]; then
+                mkdir -p src/app/src/main/jniLibs/$abi
+                cp eng_libs/lib/$abi/libGTASA.so src/app/src/main/jniLibs/$abi/
+                echo "engine added: $abi"
+              fi
+            done
+          else
+            echo "No release 'engine': building without bundled engine"
+          fi
+
       - name: Install SDK and NDK
         run: |
           SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
