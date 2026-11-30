@@ -23,14 +23,17 @@ jobs:
           if gh release download engine -R ${{ github.repository }} -D engine_src; then
             for z in engine_src/*.zip; do [ -f "$z" ] && unzip -o -q "$z" -d engine_x || true; done
             find engine_src engine_x -name "*.apk" | while read a; do
-              unzip -o -q "$a" "lib/arm64-v8a/libGTASA.so" "lib/armeabi-v7a/libGTASA.so" -d eng_libs || true
+              unzip -o -q "$a" "lib/arm64-v8a/*" "lib/armeabi-v7a/*" -d eng_libs || true
             done
             for abi in arm64-v8a armeabi-v7a; do
-              if [ -f eng_libs/lib/$abi/libGTASA.so ]; then
-                mkdir -p src/app/src/main/jniLibs/$abi
-                cp eng_libs/lib/$abi/libGTASA.so src/app/src/main/jniLibs/$abi/
-                echo "engine added: $abi"
-              fi
+              mkdir -p src/app/src/main/jniLibs/$abi
+              for f in eng_libs/lib/$abi/*.so; do
+                [ -f "$f" ] || continue
+                b=$(basename "$f")
+                if [ "$b" = "libsamp.so" ] || [ "$b" = "libc++_shared.so" ]; then continue; fi
+                cp "$f" src/app/src/main/jniLibs/$abi/
+                echo "added: $abi/$b"
+              done
             done
           else
             echo "No release 'engine': building without bundled engine"
@@ -267,6 +270,22 @@ jobs:
           print("BRANDING OK")
           PYEOF
           python3 brand.py
+      - name: Show engine load error in dialog
+        run: |
+          cat > dbg.py <<'PYEOF'
+          p = "src/app/src/main/java/com/sampmobile/fork/GameActivity.java"
+          s = open(p, encoding="utf-8").read()
+          def rep(old, new):
+              global s
+              assert s.count(old) == 1, old
+              s = s.replace(old, new)
+          rep("} catch (UnsatisfiedLinkError ignored) {\n        }", "} catch (UnsatisfiedLinkError e0) {\n            engineErr = String.valueOf(e0.getMessage());\n        }")
+          rep("private boolean enginePresent = false;", "private boolean enginePresent = false;\n    private String engineErr = \"\";")
+          rep('"extracted from it automatically (one time only).")', '"extracted from it automatically (one time only).\\n\\n[debug] " + engineErr)')
+          open(p, "w", encoding="utf-8").write(s)
+          print("DEBUG PATCH OK")
+          PYEOF
+          python3 dbg.py
       - name: Build APK
         working-directory: src
         run: |
