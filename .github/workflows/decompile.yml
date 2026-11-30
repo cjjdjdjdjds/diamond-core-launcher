@@ -1,32 +1,39 @@
-name: inspect-resa-links
+name: build-open-launcher
 on:
   push:
   workflow_dispatch:
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download source release (tag resa)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Clone launcher
+        run: git clone --depth 1 https://github.com/someone-rs/SAMP-MOBILE-Source-Code src
+      - name: Install SDK and NDK
+        run: |
+          SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Build APK
+        working-directory: src
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Collect files
+        run: |
+          mkdir out
+          cp "$(find src -name 'app-debug.apk' | head -n 1)" out/DiamondCoreRP-test.apk
+          (cd src && zip -r -q ../out/launcher_source.zip app/src/main/java app/src/main/res/layout app/src/main/res/values app/src/main/AndroidManifest.xml)
+          ls -la out
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download resa -R ${{ github.repository }}
-          mkdir unpacked
-          for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d unpacked || true; done
-          APK=$(find . -maxdepth 4 -name "*.apk" | head -n 1)
-          cp "$APK" launcher.apk
-          mkdir x && cd x && unzip -o -q ../launcher.apk 'lib/arm64-v8a/libapp.so' 'assets/*' 'res/*' 'resources.arsc' || true
-      - name: Extract strings
-        run: |
-          mkdir summary
-          strings -n 5 x/lib/arm64-v8a/libapp.so > all.txt
-          grep -iE "resa://|connect\?|[?&](ip|host|port|nick|name|password|pass|server)=|deeplink|deep_link|joinlink|join_link|resa\.|\.resacommunity" all.txt | awk 'length($0)<300' | sort -u | head -2000 > summary/link_strings.txt
-          grep -iE "^(connect|join|play|nickname|nick|server|servers|favorites|community)[a-z_ ]{0,30}$" all.txt | sort -u | head -500 > summary/ui_words.txt
-          grep -E "https?://" all.txt | grep -vE "google|android|firebase|flutter|dart|w3.org|github.com/(flutter|dart)" | sort -u | head -300 > summary/urls.txt
-          find x/assets -maxdepth 3 | head -100 > summary/assets_list.txt
-          find x/res -name "*ic_launcher*" -o -name "*logo*" -o -name "*splash*" | head -50 > summary/icon_list.txt
-          wc -l summary/*
-      - uses: actions/upload-artifact@v4
-        with:
-          name: links
-          path: summary/
+          gh release create launcher-${{ github.run_number }} out/* -R ${{ github.repository }} -t "Launcher build ${{ github.run_number }}" -n "Тестовая сборка открытого SAMP-лаунчера (arm64 + armv7)"
